@@ -11,20 +11,6 @@
   var Flip = EPSF.flip;
   var Zoom = EPSF.zoom;
 
-  function applyRenderTransform() {
-    var flipEl = D.mount ? D.mount.querySelector("#flipbook") : null;
-    if (!flipEl) return;
-
-    var scale = S.renderScale || 1;
-
-    flipEl.style.position = "absolute";
-    flipEl.style.left = "0px";
-    flipEl.style.top = "0px";
-    flipEl.style.transformOrigin = "0 0";
-    flipEl.style.transform = "scale(" + scale + ")";
-    flipEl.style.willChange = "transform";
-  }
-
   function enhanceCanvasQuality() {
     if (!D.mount) return;
 
@@ -97,11 +83,15 @@
     var flipEl = document.createElement("div");
     flipEl.id = "flipbook";
 
-    flipEl.style.position = "absolute";
-    flipEl.style.left = "0px";
-    flipEl.style.top = "0px";
-    flipEl.style.transformOrigin = "0 0";
-    flipEl.style.willChange = "transform";
+    /*
+      IMPORTANT FIX:
+      Let St.PageFlip stretch/scale internally.
+      Do not manually transform #flipbook with CSS scale.
+    */
+    flipEl.style.position = "relative";
+    flipEl.style.width = "100%";
+    flipEl.style.height = "100%";
+    flipEl.style.touchAction = "none";
 
     D.mount.appendChild(flipEl);
 
@@ -109,10 +99,10 @@
       S.pageFlip = new St.PageFlip(flipEl, {
         width: renderW,
         height: renderH,
-        size: "fixed",
+        size: "stretch",
         showCover: false,
         usePortrait: S.isPortrait,
-        flippingTime: S.RM ? 1 : 660,
+        flippingTime: S.RM ? 1 : 620,
         maxShadowOpacity: 0.78,
         mobileScrollSupport: false,
         startPage: Lay.clampInner(startIndex),
@@ -131,7 +121,6 @@
       S.isInitializing = false;
       S.currentIdx = Lay.clampInner(startIndex);
 
-      applyRenderTransform();
       enhanceCanvasQuality();
 
       if (!S.suppressLoader) D.loader.classList.add("gone");
@@ -148,7 +137,6 @@
 
       S.currentIdx = Lay.clampInner(idx);
 
-      applyRenderTransform();
       enhanceCanvasQuality();
 
       Med.pauseAll();
@@ -159,7 +147,6 @@
     S.pageFlip.on("changeState", function (e) {
       S.sfState = (e && e.data) ? e.data : "read";
 
-      applyRenderTransform();
       enhanceCanvasQuality();
 
       if (S.sfState === "read") {
@@ -251,6 +238,10 @@
         throw new Error("bad first page");
       }
 
+      /*
+        Temporary aspect from page 1 just so we can start probing.
+        The final aspect will be chosen from interior pages when possible.
+      */
       S.sourceW = im.naturalWidth;
       S.sourceH = im.naturalHeight;
       S.aspect = im.naturalWidth / im.naturalHeight;
@@ -285,6 +276,16 @@
       if (Med.preloadIssue) {
         Med.preloadIssue(S.issueManifest);
       }
+
+      /*
+        IMPORTANT FIX:
+        Measure the dominant interior aspect, not just page 1.
+      */
+      return U.measureAspect(S.total);
+    }).then(function (measured) {
+      S.aspect = measured.aspect;
+      S.sourceW = measured.sourceW;
+      S.sourceH = measured.sourceH;
 
       return U.prepareBackground();
     }).then(function () {
