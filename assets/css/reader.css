@@ -213,11 +213,12 @@
 }
 
 /*
-  CRITICAL FIX:
-  #flipbook must match the visible book-wrap size exactly.
-  Do not apply CSS transform scaling here.
-  Transform scaling can make St.PageFlip's hit area disagree
-  with the visible page edges.
+  CRITICAL:
+  Do not apply CSS transform scaling to #flipbook.
+
+  Transform scaling can make St.PageFlip's internal hit testing disagree
+  with the visible page edges, causing edge clicks to miss and flips to
+  require extra force.
 */
 #flipbook {
   position: relative;
@@ -246,6 +247,68 @@
   image-rendering: auto;
   user-select: none;
   -webkit-user-drag: none;
+}
+
+/*
+  SHARP READING LAYER.
+
+  This sits above the St.PageFlip canvas but below media/video overlays.
+  It shows the original full-resolution page images while the page is at rest.
+*/
+.sharp-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 90ms linear;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.book-wrap.sharp-on .sharp-layer {
+  opacity: 1;
+}
+
+.sharp-page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 50%;
+  height: 100%;
+  object-fit: fill;
+  opacity: 0;
+  transition: opacity 120ms ease;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  image-rendering: auto;
+  will-change: opacity, transform;
+  transform: translateZ(0);
+}
+
+.sharp-page.loaded {
+  opacity: 1;
+}
+
+.sharp-page--r {
+  left: 50%;
+}
+
+/*
+  Hide sharp layer during legacy cover modes or active flips.
+  In the current St.PageFlip-owned setup, this mainly protects edge cases.
+*/
+.book-wrap.cover-mode .sharp-layer,
+.book-wrap.turning-cover .sharp-layer,
+.book-wrap.back-mode .sharp-layer {
+  opacity: 0 !important;
+  pointer-events: none !important;
 }
 
 .book-wrap.cover-mode #flipbook-mount,
