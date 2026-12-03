@@ -385,8 +385,6 @@
       var oldW = S.pageW;
       var oldH = S.pageH;
       var oldPortrait = S.isPortrait;
-      var oldRenderW = S.renderW;
-      var oldRenderH = S.renderH;
       var currentOrig = Lay.currentOriginalPage();
 
       Lay.computeLayout();
@@ -405,9 +403,7 @@
       if (
         oldPortrait !== S.isPortrait ||
         Math.abs(oldW - S.pageW) >= 2 ||
-        Math.abs(oldH - S.pageH) >= 2 ||
-        Math.abs(oldRenderW - S.renderW) >= 2 ||
-        Math.abs(oldRenderH - S.renderH) >= 2
+        Math.abs(oldH - S.pageH) >= 2
       ) {
         Med.clearOverlays();
 

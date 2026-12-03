@@ -8,7 +8,26 @@
   E.config = Object.assign({
     logoMark: "/assets/images/logo-mark.png",
     soundsBase: "/assets/sounds",
+
+    /*
+      Desktop-only filler page placed before the real cover.
+
+      Upload:
+        assets/images/Cover-saver.png
+
+      This image is normalized internally so its original dimensions
+      cannot disturb St.PageFlip turning geometry.
+    */
     coverSaverUrl: "",
+
+    /*
+      How Cover-saver.png is fitted into the normalized desktop filler page.
+
+      "cover"   = fill the page and crop overflow
+      "contain" = keep whole image and pad with background color
+    */
+    coverSaverFit: "cover",
+    coverSaverBackgroundColor: "#FFFFFF",
 
     pageFlipEsmUrls: [
       "/assets/vendor/page-flip.esm.js",
@@ -36,16 +55,31 @@
     N: 0,
     lastSpreadIdx: 0,
     maxSpread: 0,
-    aspect: 0.72,
-    pageW: 0,
-    pageH: 0,
-    backCoverSrc: "",
 
+    /*
+      Real magazine aspect is taken from page 1.jpg,
+      never from Cover-saver.png.
+    */
+    aspect: 0.72,
     sourceW: 0,
     sourceH: 0,
+
+    /*
+      Displayed page size.
+      St.PageFlip now uses this directly, without CSS transform scaling.
+    */
+    pageW: 0,
+    pageH: 0,
+
+    /*
+      Kept for compatibility with older files.
+      These now intentionally match pageW/pageH.
+    */
     renderW: 0,
     renderH: 0,
     renderScale: 1,
+
+    backgroundNormalizedSrc: "",
 
     pageFlip: null,
     currentIdx: 0,
