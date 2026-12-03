@@ -122,6 +122,18 @@
       return Math.max(0, Math.min(S.N - 1, mIdx));
     }
 
+    /*
+      Desktop indexing with normalized filler background:
+
+        index 0 = Cover-saver.png normalized to magazine aspect
+        index 1 = 1.jpg real cover
+        index 2 = 2.jpg
+        index 3 = 3.jpg
+        ...
+
+      The filler background is kept only for 2-page flow.
+      Its original pixel dimensions are ignored by layout logic.
+    */
     if (pageNum <= 1) return 0;
     if (pageNum >= totalLogical) return S.lastSpreadIdx;
 
@@ -134,72 +146,20 @@
     return EPSF.layout.clampInner(idx);
   };
 
+  /*
+    IMPORTANT CHANGE:
+
+    St.PageFlip now uses the displayed page size directly.
+
+    The previous high-resolution CSS-transform approach made the library's
+    internal hit-testing disagree with the visible page edges.
+
+    This restores correct edge clicking / dragging.
+  */
   function computeRenderSize(pageW, pageH) {
-    var dpr = window.devicePixelRatio || 1;
-
-    /*
-      Minimum internal render multiplier.
-
-      Desktop gets a stronger baseline because text legibility matters most there.
-      Mobile is capped lower to avoid excessive memory use.
-    */
-    var preferred = S.isMobile
-      ? Math.max(1.55, Math.min(2.15, dpr * 1.25))
-      : Math.max(1.95, Math.min(2.75, dpr * 1.45));
-
-    /*
-      Do not render far beyond the source image resolution.
-
-      Zoom uses the source image directly, so matching the source resolution
-      is the closest equivalent for normal page rendering.
-    */
-    if (S.sourceW > 0 && S.sourceH > 0 && pageW > 0 && pageH > 0) {
-      var sourceScale = Math.min(
-        S.sourceW / pageW,
-        S.sourceH / pageH
-      );
-
-      preferred = Math.min(
-        preferred,
-        Math.max(1, sourceScale * 1.08)
-      );
-    }
-
-    var renderW = Math.round(pageW * preferred);
-    var renderH = Math.round(pageH * preferred);
-
-    /*
-      Safety caps.
-
-      These prevent enormous canvases on very large monitors or high-DPR devices.
-      The caps are still high enough to keep body text sharp.
-    */
-    var maxSide = S.isMobile ? 1600 : 2100;
-    var maxArea = S.isMobile ? 2600000 : 4300000;
-
-    if (renderW > maxSide || renderH > maxSide) {
-      var sideScale = Math.min(maxSide / renderW, maxSide / renderH);
-      renderW = Math.max(1, Math.round(renderW * sideScale));
-      renderH = Math.max(1, Math.round(renderH * sideScale));
-    }
-
-    var area = renderW * renderH;
-
-    if (area > maxArea) {
-      var areaScale = Math.sqrt(maxArea / area);
-      renderW = Math.max(1, Math.round(renderW * areaScale));
-      renderH = Math.max(1, Math.round(renderH * areaScale));
-    }
-
-    /*
-      Never render smaller than the displayed CSS size.
-    */
-    if (renderW < pageW) renderW = pageW;
-    if (renderH < pageH) renderH = pageH;
-
-    S.renderW = renderW;
-    S.renderH = renderH;
-    S.renderScale = pageW / renderW;
+    S.renderW = pageW;
+    S.renderH = pageH;
+    S.renderScale = 1;
   }
 
   EPSF.layout.computeLayout = function () {
@@ -214,13 +174,19 @@
     var availW = Math.max(180, D.stage.clientWidth - padX);
     var availH = Math.max(180, D.stage.clientHeight - padY);
 
+    /*
+      Aspect always comes from the real magazine page 1.jpg.
+      Cover-saver.png is never allowed to change this.
+    */
+    var aspect = S.aspect || 0.72;
+
     if (S.isPortrait) {
       var w = availW;
-      var h = w / (S.aspect || 0.72);
+      var h = w / aspect;
 
       if (h > availH) {
         h = availH;
-        w = h * (S.aspect || 0.72);
+        w = h * aspect;
       }
 
       S.pageW = Math.floor(w);
@@ -229,7 +195,7 @@
       D.bookWrap.style.width = S.pageW + "px";
       D.bookWrap.style.height = S.pageH + "px";
     } else {
-      var ratio = (S.aspect || 0.72) * 2;
+      var ratio = aspect * 2;
 
       var w2 = availW;
       var h2 = w2 / ratio;
@@ -264,6 +230,11 @@
 
     S.backCoverSrc = U.makeBackCoverDataUrl(bcW, bcH);
     var colophonSrc = U.makeColophonDataUrl(bcW, bcH);
+
+    /*
+      Desktop background filler is normalized before being passed here.
+      Mobile does not use it.
+    */
     var backgroundSrc = S.isMobile ? "" : U.backgroundPageSrc();
 
     function pushPage(src, originalPage, kind) {
@@ -276,12 +247,27 @@
     }
 
     if (S.isMobile) {
+      /*
+        Mobile:
+          0 = cover
+          1.. = interior
+          last = back cover
+      */
       pushPage(U.pageUrl(1), 1, "cover");
 
       for (var i = 2; i <= S.total; i++) {
         pushPage(U.pageUrl(i), i, "page");
       }
     } else {
+      /*
+        Desktop:
+          0 = normalized Cover-saver.png filler
+          1 = real cover
+          2.. = interior
+          last = back cover
+
+        This keeps the real cover on the right-hand side of the first spread.
+      */
       pushPage(backgroundSrc, 0, "background");
       pushPage(U.pageUrl(1), 1, "cover");
 
@@ -290,6 +276,10 @@
       }
     }
 
+    /*
+      Ensure final page count is even when possible.
+      Back cover must remain the last page.
+    */
     if (S.inner.length % 2 === 0) {
       pushPage(colophonSrc, null, "colophon");
     }
