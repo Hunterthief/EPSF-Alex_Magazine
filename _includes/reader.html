@@ -52,15 +52,20 @@
   </div>
 
   <div class="r-stage" id="r-stage">
-    <!--
-      No separate cover overlay anymore.
-      St.PageFlip owns the cover, interior pages, and back cover.
-    -->
     <div class="book-wrap" id="book-wrap">
       <div class="page-stack page-stack--l" id="stack-l"></div>
       <div class="page-stack page-stack--r" id="stack-r"></div>
 
       <div id="flipbook-mount"></div>
+
+      <!--
+        Sharp reading layer.
+
+        This displays the original full-resolution page images while the page
+        is at rest. It is hidden during flips/drags so St.PageFlip can keep
+        normal interaction behavior.
+      -->
+      <div class="sharp-layer" id="sharp-layer" aria-hidden="true"></div>
 
       <div class="spine-shadow" id="spine-shadow" aria-hidden="true"></div>
       <div class="book-shadow"></div>
