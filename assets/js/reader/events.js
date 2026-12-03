@@ -6,6 +6,7 @@
   var Lay = EPSF.layout;
   var UI = EPSF.ui;
   var Med = EPSF.media;
+  var Sharp = EPSF.sharp;
   var Flip = EPSF.flip;
   var Reader = EPSF.reader;
   var Zoom = EPSF.zoom;
@@ -126,6 +127,7 @@
       var target = parseInt(sheet.dataset.spread, 10);
 
       if (!isNaN(target)) {
+        Sharp.hide();
         Flip.jumpToSpread(target, true);
       }
     });
@@ -138,6 +140,7 @@
     EPSF.events.bindEdges();
     EPSF.events.bindStageClick();
     EPSF.events.bindStacks();
+    EPSF.events.bindSharpInteraction();
     EPSF.events.bindKeyboard();
     EPSF.events.bindResize();
     EPSF.events.bindIdle();
@@ -167,6 +170,7 @@
       if (S.coverAnimating) return;
 
       UI.hideEnd();
+      Sharp.hide();
       Flip.jumpToInner(0, false);
     });
 
@@ -186,11 +190,13 @@
 
   EPSF.events.bindDock = function () {
     D.dNext.addEventListener("click", function () {
+      Sharp.hide();
       Flip.stopHeld();
       Flip.requestFlip(1);
     });
 
     D.dPrev.addEventListener("click", function () {
+      Sharp.hide();
       Flip.stopHeld();
       Flip.requestFlip(-1);
     });
@@ -207,6 +213,7 @@
         Math.min(totalLogical, Math.round(frac * (totalLogical - 1)) + 1)
       );
 
+      Sharp.hide();
       Flip.jumpToInner(Lay.indexForOriginalPage(targetOrig), true);
     });
 
@@ -243,6 +250,7 @@
         D.dPages.style.display = "";
 
         if (jump && !isNaN(val)) {
+          Sharp.hide();
           Flip.jumpToInner(Lay.indexForOriginalPage(val), true);
         }
 
@@ -268,11 +276,13 @@
 
   EPSF.events.bindEdges = function () {
     D.edgeR.addEventListener("click", function () {
+      Sharp.hide();
       Flip.stopHeld();
       Flip.requestFlip(1);
     });
 
     D.edgeL.addEventListener("click", function () {
+      Sharp.hide();
       Flip.stopHeld();
       Flip.requestFlip(-1);
     });
@@ -286,6 +296,7 @@
       var rect = D.bookWrap.getBoundingClientRect();
       var midX = rect.left + rect.width / 2;
 
+      Sharp.hide();
       Flip.requestFlip(e.clientX < midX ? -1 : 1);
     });
   };
@@ -293,6 +304,22 @@
   EPSF.events.bindStacks = function () {
     bindStack(D.stackR);
     bindStack(D.stackL);
+  };
+
+  /*
+    Hide the sharp reading layer as soon as the user begins interacting
+    with the page area. This keeps flips feeling responsive and prevents
+    the static overlay from appearing during drag/flip motion.
+  */
+  EPSF.events.bindSharpInteraction = function () {
+    if (!D.reader) return;
+
+    D.reader.addEventListener("pointerdown", function (e) {
+      if (e.target && e.target.closest && e.target.closest(".media-box")) return;
+      if (!e.target.closest("#r-stage")) return;
+
+      Sharp.hide();
+    }, { passive: true });
   };
 
   EPSF.events.bindKeyboard = function () {
@@ -348,6 +375,8 @@
 
       if (S.isJumping) return;
 
+      Sharp.hide();
+
       if (e.repeat) {
         Flip.startHeld(dir);
       } else {
@@ -388,6 +417,7 @@
       var currentOrig = Lay.currentOriginalPage();
 
       Lay.computeLayout();
+      Sharp.layout();
 
       if (oldMobile !== S.isMobile && S.N > 0) {
         Med.clearOverlays();
@@ -415,6 +445,7 @@
       } else {
         UI.updateUIAll();
         Med.syncForCurrentPage();
+        Sharp.sync();
       }
 
       if (Zoom.isOpen()) {
