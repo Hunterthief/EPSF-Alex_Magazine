@@ -91,45 +91,107 @@
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   };
 
-  EPSF.util.backgroundPageSrc = function () {
-    var cfg = EPSF.config || {};
+  /*
+    Returns the normalized desktop background filler page.
 
-    if (cfg.coverSaverUrl) {
-      return cfg.coverSaverUrl;
+    Important:
+    This must never use the raw Cover-saver.png dimensions for layout.
+    If Cover-saver.png has a different aspect ratio, it is redrawn into
+    a canvas with the same aspect ratio as the real magazine pages.
+  */
+  EPSF.util.backgroundPageSrc = function () {
+    if (S.backgroundNormalizedSrc) {
+      return S.backgroundNormalizedSrc;
     }
 
     var w = 1200;
     var h = Math.max(1, Math.round(w / (S.aspect || 0.72)));
 
-    return EPSF.util.makeBlankDataUrl(w, h, "#FFFFFF");
+    return EPSF.util.makeBlankDataUrl(w, h, EPSF.config.coverSaverBackgroundColor || "#FFFFFF");
   };
 
+  /*
+    Loads Cover-saver.png and normalizes it to the magazine aspect ratio.
+
+    This is the key fix for:
+      - edge click detection being shifted
+      - page turning needing extra force
+      - Cover-saver.png dimensions disturbing St.PageFlip
+  */
   EPSF.util.prepareBackground = function () {
-    var src = EPSF.config && EPSF.config.coverSaverUrl
+    S.backgroundNormalizedSrc = "";
+
+    var url = EPSF.config && EPSF.config.coverSaverUrl
       ? EPSF.config.coverSaverUrl
       : "";
 
-    if (!src) {
+    if (!url) {
       return Promise.resolve("");
     }
 
-    return new Promise(function (resolve) {
-      var im = new Image();
+    return EPSF.util.loadImage(url).then(function (im) {
+      if (!im.naturalWidth || !im.naturalHeight) {
+        S.backgroundNormalizedSrc = "";
+        return "";
+      }
 
-      im.onload = function () {
-        resolve(src);
-      };
+      var targetW = 1200;
+      var targetH = Math.max(1, Math.round(targetW / (S.aspect || 0.72)));
 
-      im.onerror = function () {
+      var canvas = document.createElement("canvas");
+      canvas.width = targetW;
+      canvas.height = targetH;
+
+      var ctx = canvas.getContext("2d");
+
+      if (!ctx) {
         /*
-          If Cover-saver.png is missing, fall back to a blank white page
-          instead of breaking the reader.
+          If canvas is unavailable, fall back to the original URL.
+          This is less ideal, but better than breaking the reader.
         */
-        EPSF.config.coverSaverUrl = "";
-        resolve("");
-      };
+        S.backgroundNormalizedSrc = url;
+        return url;
+      }
 
-      im.src = src;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      ctx.fillStyle = EPSF.config.coverSaverBackgroundColor || "#FFFFFF";
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      var sw = im.naturalWidth;
+      var sh = im.naturalHeight;
+
+      var fit = String(EPSF.config.coverSaverFit || "cover").toLowerCase();
+      var scale;
+
+      if (fit === "contain") {
+        scale = Math.min(targetW / sw, targetH / sh);
+      } else {
+        scale = Math.max(targetW / sw, targetH / sh);
+      }
+
+      var dw = sw * scale;
+      var dh = sh * scale;
+      var dx = (targetW - dw) / 2;
+      var dy = (targetH - dh) / 2;
+
+      ctx.drawImage(im, dx, dy, dw, dh);
+
+      try {
+        S.backgroundNormalizedSrc = canvas.toDataURL("image/jpeg", 0.92);
+        return S.backgroundNormalizedSrc;
+      } catch (e) {
+        /*
+          Canvas can become tainted for cross-origin images.
+          If that happens, use the original URL as a fallback.
+        */
+        S.backgroundNormalizedSrc = url;
+        return url;
+      }
+    }).catch(function () {
+      S.backgroundNormalizedSrc = "";
+      return "";
     });
   };
 
