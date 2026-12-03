@@ -134,24 +134,31 @@
     return EPSF.layout.clampInner(idx);
   };
 
+  /*
+    IMPORTANT FIX:
+
+    We still calculate a high internal render size for sharp text,
+    but we no longer manually CSS-scale #flipbook.
+
+    St.PageFlip will use size: "stretch" and handle scaling internally.
+    This keeps its pointer hit areas synchronized with the visible page edges.
+  */
   function computeRenderSize(pageW, pageH) {
     var dpr = window.devicePixelRatio || 1;
 
+    var baseScale = S.isMobile ? 1.55 : 1.9;
+    var maxPreferredScale = S.isMobile ? 2.1 : 2.55;
+
+    var desiredScale = Math.max(
+      baseScale,
+      Math.min(maxPreferredScale, dpr * (S.isMobile ? 1.15 : 1.28))
+    );
+
+    var scale = desiredScale;
+
     /*
-      Minimum internal render multiplier.
-
-      Desktop gets a stronger baseline because text legibility matters most there.
-      Mobile is capped lower to avoid excessive memory use.
-    */
-    var preferred = S.isMobile
-      ? Math.max(1.55, Math.min(2.15, dpr * 1.25))
-      : Math.max(1.95, Math.min(2.75, dpr * 1.45));
-
-    /*
-      Do not render far beyond the source image resolution.
-
-      Zoom uses the source image directly, so matching the source resolution
-      is the closest equivalent for normal page rendering.
+      Do not upscale far beyond the source image resolution.
+      If the source image is smaller, cap to source resolution.
     */
     if (S.sourceW > 0 && S.sourceH > 0 && pageW > 0 && pageH > 0) {
       var sourceScale = Math.min(
@@ -159,23 +166,27 @@
         S.sourceH / pageH
       );
 
-      preferred = Math.min(
-        preferred,
-        Math.max(1, sourceScale * 1.08)
-      );
+      scale = Math.min(scale, Math.max(1, sourceScale));
     }
 
-    var renderW = Math.round(pageW * preferred);
-    var renderH = Math.round(pageH * preferred);
+    var renderW = Math.max(1, Math.round(pageW * scale));
+    var renderH = Math.max(1, Math.round(pageH * scale));
+
+    /*
+      Keep the render aspect matched to the displayed aspect.
+      This avoids tiny rounding mismatches that can affect flip zones.
+    */
+    var displayAspect = pageW / Math.max(pageH, 1);
+    renderH = Math.max(1, Math.round(renderW / Math.max(displayAspect, 0.0001)));
 
     /*
       Safety caps.
 
-      These prevent enormous canvases on very large monitors or high-DPR devices.
-      The caps are still high enough to keep body text sharp.
+      These prevent extremely large canvases on huge monitors/high-DPR devices.
+      They are still high enough to keep text sharp.
     */
-    var maxSide = S.isMobile ? 1600 : 2100;
-    var maxArea = S.isMobile ? 2600000 : 4300000;
+    var maxSide = S.isMobile ? 1700 : 2300;
+    var maxArea = S.isMobile ? 2900000 : 5200000;
 
     if (renderW > maxSide || renderH > maxSide) {
       var sideScale = Math.min(maxSide / renderW, maxSide / renderH);
