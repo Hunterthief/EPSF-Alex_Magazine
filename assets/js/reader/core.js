@@ -66,14 +66,14 @@
 
     /*
       Displayed page size.
-      St.PageFlip now uses this directly, without CSS transform scaling.
+      St.PageFlip uses this directly, without CSS transform scaling.
     */
     pageW: 0,
     pageH: 0,
 
     /*
       Kept for compatibility with older files.
-      These now intentionally match pageW/pageH.
+      These intentionally match pageW/pageH.
     */
     renderW: 0,
     renderH: 0,
@@ -160,6 +160,7 @@
   E.ui = {};
   E.media = {};
   E.cover = {};
+  E.sharp = {};
   E.flip = {};
   E.zoom = {};
   E.reader = {};
@@ -171,6 +172,7 @@
     E.dom.stage = document.getElementById("r-stage");
     E.dom.bookWrap = document.getElementById("book-wrap");
     E.dom.mount = document.getElementById("flipbook-mount");
+    E.dom.sharpLayer = document.getElementById("sharp-layer");
 
     E.dom.stackL = document.getElementById("stack-l");
     E.dom.stackR = document.getElementById("stack-r");
