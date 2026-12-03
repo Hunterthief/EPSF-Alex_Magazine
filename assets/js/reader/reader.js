@@ -11,18 +11,26 @@
   var Flip = EPSF.flip;
   var Zoom = EPSF.zoom;
 
-  function applyRenderTransform() {
-    var flipEl = D.mount ? D.mount.querySelector("#flipbook") : null;
+  /*
+    Ensure St.PageFlip geometry matches the visible book-wrap exactly.
+
+    This is critical for edge clicking / dragging.
+    Do not apply CSS transform scaling to #flipbook.
+  */
+  function stabilizeFlipbookGeometry() {
+    if (!D.mount) return;
+
+    var flipEl = D.mount.querySelector("#flipbook");
     if (!flipEl) return;
 
-    var scale = S.renderScale || 1;
-
-    flipEl.style.position = "absolute";
+    flipEl.style.position = "relative";
     flipEl.style.left = "0px";
     flipEl.style.top = "0px";
-    flipEl.style.transformOrigin = "0 0";
-    flipEl.style.transform = "scale(" + scale + ")";
-    flipEl.style.willChange = "transform";
+    flipEl.style.width = "100%";
+    flipEl.style.height = "100%";
+    flipEl.style.transform = "none";
+    flipEl.style.transformOrigin = "";
+    flipEl.style.willChange = "auto";
   }
 
   function enhanceCanvasQuality() {
@@ -88,27 +96,28 @@
     S.suppressLoader = !!hideLoader;
     S.sfState = "read";
 
-    var renderW = S.renderW || S.pageW;
-    var renderH = S.renderH || S.pageH;
-
-    if (renderW <= 0) renderW = 1;
-    if (renderH <= 0) renderH = 1;
-
     var flipEl = document.createElement("div");
     flipEl.id = "flipbook";
 
-    flipEl.style.position = "absolute";
-    flipEl.style.left = "0px";
-    flipEl.style.top = "0px";
-    flipEl.style.transformOrigin = "0 0";
-    flipEl.style.willChange = "transform";
+    flipEl.style.position = "relative";
+    flipEl.style.width = "100%";
+    flipEl.style.height = "100%";
+    flipEl.style.transform = "none";
 
     D.mount.appendChild(flipEl);
 
     try {
       S.pageFlip = new St.PageFlip(flipEl, {
-        width: renderW,
-        height: renderH,
+        /*
+          Use displayed page size directly.
+
+          This fixes:
+            - mouse edge detection being shifted
+            - flip needing excessive force
+            - Cover-saver.png dimensions interfering with hit testing
+        */
+        width: S.pageW,
+        height: S.pageH,
         size: "fixed",
         showCover: false,
         usePortrait: S.isPortrait,
@@ -131,7 +140,7 @@
       S.isInitializing = false;
       S.currentIdx = Lay.clampInner(startIndex);
 
-      applyRenderTransform();
+      stabilizeFlipbookGeometry();
       enhanceCanvasQuality();
 
       if (!S.suppressLoader) D.loader.classList.add("gone");
@@ -148,7 +157,7 @@
 
       S.currentIdx = Lay.clampInner(idx);
 
-      applyRenderTransform();
+      stabilizeFlipbookGeometry();
       enhanceCanvasQuality();
 
       Med.pauseAll();
@@ -159,7 +168,7 @@
     S.pageFlip.on("changeState", function (e) {
       S.sfState = (e && e.data) ? e.data : "read";
 
-      applyRenderTransform();
+      stabilizeFlipbookGeometry();
       enhanceCanvasQuality();
 
       if (S.sfState === "read") {
@@ -191,6 +200,7 @@
     S.renderW = 0;
     S.renderH = 0;
     S.renderScale = 1;
+    S.backgroundNormalizedSrc = "";
 
     if (Zoom.isOpen()) {
       Zoom.close();
@@ -246,6 +256,10 @@
 
     var loadedManifest = null;
 
+    /*
+      Aspect is measured from the real cover page: 1.jpg.
+      Cover-saver.png is never used for aspect measurement.
+    */
     U.loadImage(U.pageUrl(1)).then(function (im) {
       if (!im.naturalWidth || !im.naturalHeight) {
         throw new Error("bad first page");
@@ -286,6 +300,10 @@
         Med.preloadIssue(S.issueManifest);
       }
 
+      /*
+        Normalize Cover-saver.png to the real magazine aspect.
+        This prevents its original dimensions from affecting turning logic.
+      */
       return U.prepareBackground();
     }).then(function () {
       return L.ensurePageFlip().then(function () {
