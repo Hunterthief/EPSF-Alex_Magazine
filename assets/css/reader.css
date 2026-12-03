@@ -252,13 +252,13 @@
 /*
   SHARP READING LAYER.
 
-  This sits above the St.PageFlip canvas but below media/video overlays.
+  This sits above the St.PageFlip canvas but below the spine shadow and media.
   It shows the original full-resolution page images while the page is at rest.
 */
 .sharp-layer {
   position: absolute;
   inset: 0;
-  z-index: 15;
+  z-index: 14;
   pointer-events: none;
   overflow: hidden;
   opacity: 0;
@@ -328,22 +328,58 @@
   width: 52%;
 }
 
+/*
+  BETWEEN-PAGES / SPINE SHADOW.
+
+  This must sit ABOVE the sharp reading layer so the sharp images do not
+  cover the shadow between the two pages on PC.
+
+  It also needs top/bottom so it has full page height.
+*/
 .spine-shadow {
   position: absolute;
   top: 0;
+  bottom: 0;
   left: 50%;
-  width: 132px;
+  width: clamp(90px, 9%, 170px);
   transform: translateX(-50%);
   pointer-events: none;
   opacity: 0;
   z-index: 20;
-  filter: blur(7px);
-  background: linear-gradient(90deg,
-    rgba(0,0,0,0) 0%,
-    rgba(0,0,0,0.34) 38%,
-    rgba(0,0,0,0.46) 50%,
-    rgba(0,0,0,0.34) 62%,
-    rgba(0,0,0,0) 100%);
+  filter: blur(9px);
+  mix-blend-mode: multiply;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.12) 22%,
+    rgba(0, 0, 0, 0.34) 42%,
+    rgba(0, 0, 0, 0.46) 50%,
+    rgba(0, 0, 0, 0.34) 58%,
+    rgba(0, 0, 0, 0.12) 78%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  transition: opacity 0.25s ease;
+}
+
+/*
+  Show the spine shadow when the book is visible on desktop.
+  Keep it hidden on mobile because there is no two-page spread.
+*/
+.reader.is-open .book-wrap.visible .spine-shadow,
+.book-wrap.visible.sharp-on .spine-shadow {
+  opacity: 1;
+}
+
+.book-wrap.cover-mode .spine-shadow,
+.book-wrap.back-mode .spine-shadow,
+.book-wrap.turning-cover .spine-shadow {
+  opacity: 0 !important;
+}
+
+@media (max-width: 899px) {
+  .spine-shadow {
+    display: none !important;
+  }
 }
 
 .book-shadow {
